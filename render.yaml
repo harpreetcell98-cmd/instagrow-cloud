@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: instagrow-cloud
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: instagrow-data
+      mountPath: /data
+      sizeGB: 1

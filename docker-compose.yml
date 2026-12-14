@@ -1,0 +1,12 @@
+services:
+  instagrow:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_PATH: /data/instagrow.db
+    volumes:
+      - instagrow_data:/data
+    restart: unless-stopped
+volumes:
+  instagrow_data:
