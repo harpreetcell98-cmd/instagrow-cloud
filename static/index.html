@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InstaGrow Cloud</title>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#f4f4f5;background:#090b12}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#25204b 0,#090b12 42%);min-height:100vh}
+main{max-width:1100px;margin:auto;padding:32px 20px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:30px;margin:0}.sub{color:#a1a1aa;margin-top:7px}.pill{border:1px solid #3f3f46;border-radius:99px;padding:8px 12px;color:#c4b5fd;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:24px 0}.card{background:#151722;border:1px solid #2c2e3b;border-radius:16px;padding:18px}
+.metric{font-size:28px;font-weight:700;margin-top:8px}.muted{color:#a1a1aa;font-size:13px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{display:block;font-size:13px;color:#c4c4cc;margin:12px 0 6px}input,textarea,select{width:100%;padding:11px;border-radius:10px;border:1px solid #3f414e;background:#0d0f18;color:#fff}
+button{border:0;background:#8b5cf6;color:white;padding:11px 15px;border-radius:10px;font-weight:650;cursor:pointer;margin-top:12px}button:hover{background:#7c3aed}
+button.secondary{background:#303344} .status{margin-top:12px;color:#c4b5fd;font-size:13px}
+.idea{border-top:1px solid #343644;padding:14px 0}.idea strong{display:block;margin-bottom:6px}
+table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;border-bottom:1px solid #343644;padding:9px;font-size:13px}
+.notice{background:#211b32;border:1px solid #57418b;border-radius:12px;padding:13px;color:#ddd6fe;font-size:13px;line-height:1.5;margin-top:16px}
+@media(max-width:750px){.grid,.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<div class="top"><div><h1>InstaGrow <span style="color:#a78bfa">Cloud</span></h1><div class="sub">A practical workspace for real-audience Instagram growth</div></div><div class="pill">● Growth workspace</div></div>
+<div class="grid">
+ <div class="card"><div class="muted">Latest followers</div><div class="metric" id="followers">—</div><div class="muted">Most recent snapshot</div></div>
+ <div class="card"><div class="muted">Change since previous entry</div><div class="metric" id="growth">—</div><div class="muted">Based on saved snapshots</div></div>
+ <div class="card"><div class="muted">Follow conversion estimate</div><div class="metric" id="conversion">—</div><div class="muted">Follower change ÷ latest profile visits</div></div>
+</div>
+<div class="two">
+ <section class="card">
+  <h2>Record account metrics</h2><div class="muted">Enter metrics from Instagram Insights or an approved integration.</div>
+  <label>Follower count</label><input id="f" type="number" min="0" placeholder="e.g. 2500">
+  <label>Profile visits for this period</label><input id="v" type="number" min="0" value="0">
+  <label>Accounts reached</label><input id="r" type="number" min="0" value="0">
+  <label>Note (optional)</label><input id="n" placeholder="Campaign, content test, date range...">
+  <button onclick="saveSnapshot()">Save metrics</button><div class="status" id="saveStatus"></div>
+ </section>
+ <section class="card">
+  <h2>AI content idea starter</h2><div class="muted">Generate hooks and Reel concepts for your niche.</div>
+  <label>Your niche</label><input id="niche" placeholder="e.g. fitness, real estate, skincare">
+  <label>Target audience</label><input id="audience" placeholder="e.g. beginners in India">
+  <label>Growth goal</label><input id="goal" value="attract relevant followers">
+  <button onclick="generateIdeas()">Generate ideas</button><div id="ideas" class="status"></div>
+ </section>
+</div>
+<section class="card" style="margin-top:14px"><h2>Follower history</h2><div class="muted">Your latest saved snapshots.</div><div id="history"></div></section>
+<div class="notice"><b>Important:</b> This app does not create fake accounts, auto-follow/unfollow users, or sell artificial engagement. For account connection, use Meta's official API with the required app review and permissions. Never paste your Instagram password or access token into this page.</div>
+<div class="status" id="igStatus"></div>
+</main>
+<script>
+async function load(){
+ const res=await fetch('/api/overview'); const d=await res.json();
+ document.getElementById('followers').textContent=d.latest?Number(d.latest.followers).toLocaleString():'—';
+ document.getElementById('growth').textContent=d.previous?(d.follower_change_since_previous>0?'+':'')+d.follower_change_since_previous:'—';
+ document.getElementById('conversion').textContent=d.follow_conversion_estimate_pct===null?'—':d.follow_conversion_estimate_pct+'%';
+ document.getElementById('history').innerHTML=d.history.length?'<table><tr><th>Date</th><th>Followers</th><th>Visits</th><th>Reach</th></tr>'+d.history.map(x=>`<tr><td>${new Date(x.created_at).toLocaleString()}</td><td>${Number(x.followers).toLocaleString()}</td><td>${Number(x.profile_visits).toLocaleString()}</td><td>${Number(x.reach).toLocaleString()}</td></tr>`).join('')+'</table>':'<p class="muted">No metrics saved yet.</p>';
+ const s=await (await fetch('/api/instagram/status')).json();
+ document.getElementById('igStatus').textContent=s.connected?'Instagram API credentials detected.':'Instagram API not connected yet. '+s.message;
+}
+async function saveSnapshot(){
+ const body={followers:Number(f.value),profile_visits:Number(v.value||0),reach:Number(r.value||0),note:n.value};
+ if(!Number.isFinite(body.followers)||body.followers<0){saveStatus.textContent='Enter a valid follower count.';return}
+ const res=await fetch('/api/snapshots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ saveStatus.textContent=res.ok?'Metrics saved.':'Could not save metrics.'; if(res.ok)load();
+}
+async function generateIdeas(){
+ const box=document.getElementById('ideas');box.textContent='Generating...';
+ const res=await fetch('/api/ideas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({niche:niche.value,audience:audience.value,goal:goal.value})});
+ const d=await res.json(); if(!res.ok){box.textContent=d.detail||'Please complete the fields.';return}
+ box.innerHTML=d.ideas.map(x=>`<div class="idea"><strong>${esc(x.hook)}</strong>${esc(x.concept)}<p>${esc(x.caption)}</p></div>`).join('');
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+load();
+</script></body></html>
